@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ParcelTrack: shipment tracking and delivery analytics</title>
+<style>
+/* Colour roles (light). Dark values follow below, for both the OS setting and a theme stamp. */
+:root{
+  color-scheme:light;
+  --page:#f9f9f9; --surface:#ffffff; --ink:#191919; --ink-2:#666666;
+  --grid:#e7e7e7; --axis:#c2c2c2; --ring:rgba(11,11,11,.10);
+  --series:#257de0; --series-hover:#1b64be; --head:#0e3d7e; --head-ink:#ffffff; --head-ink-2:#cce3fd; --accent-ink:#257de0;
+  --good:#006c10; --bad:#dc3c3d;
+}
+@media (prefers-color-scheme:dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme:dark;
+    --page:#0b0b0b; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c;
+    --grid:#303030; --axis:#474747; --ring:rgba(255,255,255,.10);
+    --series:#338ced; --series-hover:#6aabf1; --good:#53c556; --bad:#eb6263;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --page:#0b0b0b; --surface:#191919; --ink:#efefef; --ink-2:#9c9c9c;
+  --grid:#303030; --axis:#474747; --ring:rgba(255,255,255,.10);
+  --series:#338ced; --series-hover:#6aabf1; --good:#53c556; --bad:#eb6263;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+header{background:var(--head);color:var(--head-ink)}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px}
+header h1{margin:0;font-size:22px;letter-spacing:-.01em}
+header p{margin:2px 0 0;font-size:14px;color:var(--head-ink-2)}
+header nav{display:flex;gap:14px;font-size:14px;font-weight:600}
+main{padding:24px 0 48px}
+section{margin-bottom:22px}
+h2{font-size:17px;margin:0 0 4px}
+.sub{color:var(--ink-2);font-size:13px;margin:0 0 14px}
+.card{background:var(--surface);border:1px solid var(--ring);border-radius:12px;padding:18px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+@media (max-width:820px){.grid2{grid-template-columns:1fr}}
+
+/* tracking */
+.track form{display:flex;gap:8px;flex-wrap:wrap}
+.track input{flex:1;min-width:200px;font:inherit;padding:10px 12px;border:1px solid var(--axis);border-radius:8px;background:var(--surface);color:var(--ink)}
+.track button{font:inherit;font-weight:600;padding:10px 18px;border:0;border-radius:8px;background:var(--ink);color:var(--surface);cursor:pointer}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--ink-2)}
+.chips button{font:inherit;font-size:13px;padding:3px 10px;border:1px solid var(--axis);border-radius:999px;background:transparent;color:var(--ink);cursor:pointer}
+#result{margin-top:16px}
+.shipline{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin-bottom:12px}
+.shipline b{font-size:16px}
+.badge{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:700;border:1px solid var(--ink-2)}
+.timeline{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--grid)}
+.timeline li{position:relative;padding:0 0 10px 14px;font-size:14px}
+.timeline li::before{content:"";position:absolute;left:-21px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--series);box-shadow:0 0 0 2px var(--surface)}
+.timeline li.exc::before{background:var(--bad)}
+.timeline .when{color:var(--ink-2);font-variant-numeric:tabular-nums;margin-right:8px}
+.err{color:var(--bad)}
+
+/* stat tiles */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px}
+.tile .label{color:var(--ink-2);font-size:13px}
+.tile .value{font-size:28px;font-weight:650;line-height:1.2;margin-top:4px}
+.tile .note{color:var(--ink-2);font-size:12px;margin-top:2px}
+
+.insight{border-left:4px solid var(--accent-ink);padding:14px 18px}
+.insight p{margin:0}
+
+/* charts */
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{fill:var(--ink-2);font-size:12px}
+.chart .val{fill:var(--ink);font-weight:600}
+.chart .bar{fill:var(--series)}
+.chart .hit{fill:transparent;cursor:default}
+.chart .hit:hover + .bar,.chart .hit:focus + .bar{fill:var(--series-hover)}
+.chart .gridline{stroke:var(--grid);stroke-width:1}
+.chart .baseline{stroke:var(--axis);stroke-width:1}
+#tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--ring);box-shadow:0 4px 14px rgba(0,0,0,.12);border-radius:8px;padding:8px 10px;font-size:13px;opacity:0;transition:opacity .1s;z-index:10}
+#tip strong{display:block;font-size:15px}
+#tip span{color:var(--ink-2)}
+
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--grid)}
+th{color:var(--ink-2);font-weight:600;font-size:13px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+footer{color:var(--ink-2);font-size:13px;padding:0 0 30px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div>
+      <h1>ParcelTrack</h1>
+      <p>Shipment tracking and delivery analytics · demo data</p>
+    </div>
+    <nav><a href="/docs">API docs</a><a href="https://github.com/Goureesankarr/parceltrack">GitHub</a></nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card track">
+    <h2>Track a parcel</h2>
+    <p class="sub">Enter an AWB number to see its full scan history.</p>
+    <form id="trackForm">
+      <input id="awb" inputmode="numeric" autocomplete="off" placeholder="e.g. 1000000002" aria-label="AWB number" required>
+      <button type="submit">Track</button>
+    </form>
+    <div class="chips" id="chips"><span>Try:</span></div>
+    <div id="result" aria-live="polite"></div>
+  </section>
+
+  <section>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <section class="card insight" id="insight" hidden></section>
+
+  <section class="grid2">
+    <div class="card chart">
+      <h2>Late deliveries by hub</h2>
+      <p class="sub">% of delivered parcels that passed through the hub and arrived after their promised date</p>
+      <div id="chartLate"></div>
+    </div>
+    <div class="card chart">
+      <h2>Average hours at hub</h2>
+      <p class="sub">From arrival scan until the parcel leaves the hub, including any exception hold</p>
+      <div id="chartDwell"></div>
+    </div>
+  </section>
+
+  <section class="card chart">
+    <h2>Parcels booked per day</h2>
+    <p class="sub">Hover a day to see how many of its parcels were delivered late</p>
+    <div id="chartDaily"></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>Hubs</h2>
+      <p class="sub">All values behind the two hub charts</p>
+      <table id="hubTable"><thead><tr>
+        <th>Hub</th><th>Type</th><th class="num">Parcels</th><th class="num">Exceptions</th><th class="num">Hours at hub</th><th class="num">Late %</th>
+      </tr></thead><tbody></tbody></table>
+    </div>
+    <div class="card">
+      <h2>Busiest routes</h2>
+      <p class="sub">Delivered parcels by origin → destination</p>
+      <table id="routeTable"><thead><tr>
+        <th>Route</th><th class="num">Delivered</th><th class="num">Avg hours</th><th class="num">On time</th>
+      </tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  Built with FastAPI and PostgreSQL. Data is generated for demonstration and is not real carrier data.
+</footer>
+
+<div id="tip" role="tooltip"></div>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const fmt = (n) => Number(n).toLocaleString("en-IN");
+const SVG = "http://www.w3.org/2000/svg";
+
+function el(tag, attrs = {}, text) {
+  const node = tag.startsWith("svg:") ? document.createElementNS(SVG, tag.slice(4)) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (text !== undefined) node.textContent = text;   // never innerHTML: data is untrusted
+  return node;
+}
+async function getJSON(url) {
+  const r = await fetch(url);
+  const body = await r.json();
+  if (!r.ok) throw new Error(body.detail || r.statusText);
+  return body;
+}
+
+/* ---------- tooltip ---------- */
+const tip = $("#tip");
+function showTip(evt, value, label) {
+  tip.replaceChildren(el("strong", {}, value), el("span", {}, label));
+  const r = evt.target.getBoundingClientRect();
+  const x = evt.clientX ?? (r.left + r.width / 2);
+  const y = evt.clientY ?? r.top;
+  tip.style.left = Math.min(x + 12, innerWidth - 200) + "px";
+  tip.style.top = (y - 54) + "px";
+  tip.style.opacity = 1;
+}
+function hideTip() { tip.style.opacity = 0; }
+
+/* Bar path: square at the baseline, 4px rounded at the data end. */
+function hBarPath(x, y, w, h, r = 4) {
+  r = Math.min(r, w, h / 2);
+  return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`;
+}
+function vBarPath(x, y, w, h, r = 4) {   // y = top of bar, baseline at y + h
+  r = Math.min(r, h, w / 2);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+function niceMax(v) {
+  const p = Math.pow(10, Math.floor(Math.log10(v || 1)));
+  return [1, 2, 2.5, 5, 10].map((m) => m * p).find((m) => m >= v);
+}
+
+/* ---------- horizontal bar chart (one series) ---------- */
+function hBars(target, rows, { value, unit, labelTop = true }) {
+  const W = 520, rowH = 30, barH = 18, left = 96, right = 52, top = 4;
+  const H = top + rows.length * rowH + 22;
+  const max = niceMax(Math.max(...rows.map((r) => r.v)));
+  const sx = (v) => (v / max) * (W - left - right);
+  const svg = el("svg:svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": target.previousElementSibling.previousElementSibling.textContent });
+
+  for (let i = 0; i <= 4; i++) {           // gridlines + ticks
+    const x = left + sx((max / 4) * i);
+    svg.append(el("svg:line", { class: i ? "gridline" : "baseline", x1: x, x2: x, y1: top, y2: H - 20 }));
+    svg.append(el("svg:text", { x, y: H - 4, "text-anchor": "middle" }, `${+(max / 4 * i).toFixed(1)}${unit}`));
+  }
+  const topIdx = rows.reduce((b, r, i) => (r.v > rows[b].v ? i : b), 0);
+  rows.forEach((r, i) => {
+    const y = top + i * rowH + (rowH - barH) / 2;
+    svg.append(el("svg:text", { x: left - 8, y: y + barH / 2 + 4, "text-anchor": "end" }, r.label));
+    const hit = el("svg:rect", { class: "hit", x: 0, y: top + i * rowH, width: W, height: rowH, tabindex: 0,
+                                 "aria-label": `${r.label}: ${value(r)}` });
+    const w = Math.max(sx(r.v), r.v > 0 ? 2 : 0);
+    const bar = el("svg:path", { class: "bar", d: hBarPath(left, y, w, barH) });
+    for (const ev of ["pointermove", "focus"]) hit.addEventListener(ev, (e) => showTip(e, value(r), r.full));
+    for (const ev of ["pointerleave", "blur"]) hit.addEventListener(ev, hideTip);
+    svg.append(hit, bar);
+    if (labelTop && i === topIdx)          // label only the extreme; the table holds the rest
+      svg.append(el("svg:text", { class: "val", x: left + w + 6, y: y + barH / 2 + 4 }, value(r)));
+  });
+  target.replaceChildren(svg);
+}
+
+/* ---------- column chart (one series) ---------- */
+function columns(target, rows) {
+  const W = 1100, H = 220, left = 34, right = 8, top = 10, bottom = 26;
+  const max = niceMax(Math.max(...rows.map((r) => r.booked)));
+  const slot = (W - left - right) / rows.length;
+  const colW = Math.min(24, slot - 2);       // cap thickness, 2px+ gap between columns
+  const sy = (v) => (v / max) * (H - top - bottom);
+  const svg = el("svg:svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Parcels booked per day" });
+  for (let i = 0; i <= 4; i++) {
+    const y = H - bottom - sy((max / 4) * i);
+    svg.append(el("svg:line", { class: i ? "gridline" : "baseline", x1: left, x2: W - right, y1: y, y2: y }));
+    svg.append(el("svg:text", { x: left - 6, y: y + 4, "text-anchor": "end" }, fmt(max / 4 * i)));
+  }
+  rows.forEach((r, i) => {
+    const x = left + i * slot + (slot - colW) / 2;
+    const h = sy(r.booked);
+    const d = new Date(r.day + "T00:00");
+    const label = d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+    const hit = el("svg:rect", { class: "hit", x: left + i * slot, y: top, width: slot, height: H - top - bottom, tabindex: 0,
+                                 "aria-label": `${label}: ${r.booked} booked, ${r.late} late` });
+    for (const ev of ["pointermove", "focus"]) hit.addEventListener(ev, (e) => showTip(e, `${r.booked} booked`, `${label} · ${r.late} delivered late`));
+    for (const ev of ["pointerleave", "blur"]) hit.addEventListener(ev, hideTip);
+    svg.append(hit, el("svg:path", { class: "bar", d: vBarPath(x, H - bottom - h, colW, h) }));
+    if (i % 7 === 0)                        // one label a week, evenly spaced
+      svg.append(el("svg:text", { x: x + colW / 2, y: H - 8, "text-anchor": "middle" }, label));
+  });
+  target.replaceChildren(svg);
+}
+
+/* ---------- tracking ---------- */
+async function track(awb) {
+  const out = $("#result");
+  out.replaceChildren();
+  try {
+    const { shipment: s, events } = await getJSON(`/shipments/${encodeURIComponent(awb)}`);
+    const late = s.delivered_at && s.delivered_at > s.promised_by;
+    const line = el("div", { class: "shipline" });
+    line.append(el("b", {}, `AWB ${s.awb_number}`), el("span", { class: "badge" }, s.status.replaceAll("_", " ")),
+      el("span", {}, `${s.origin} → ${s.destination}`), el("span", {}, `${s.service_type} · ${s.weight_kg} kg`),
+      el("span", {}, `Promised by ${new Date(s.promised_by).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}`),
+      el("span", {}, s.delivered_at ? (late ? "Delivered late" : "Delivered on time") : "Not delivered yet"));
+    const ol = el("ol", { class: "timeline" });
+    for (const e of events) {
+      const li = el("li", e.status === "EXCEPTION" ? { class: "exc" } : {});
+      li.append(el("span", { class: "when" }, new Date(e.event_time).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })),
+        el("strong", {}, e.status.replaceAll("_", " ")),
+        document.createTextNode([e.hub_code ? ` at ${e.hub_code}` : "", e.remarks ? ` · ${e.remarks}` : ""].join("")));
+      ol.append(li);
+    }
+    out.append(line, ol);
+  } catch (err) {
+    out.append(el("p", { class: "err" }, err.message));
+  }
+}
+$("#trackForm").addEventListener("submit", (e) => { e.preventDefault(); track($("#awb").value.trim()); });
+
+/* ---------- load everything ---------- */
+async function main() {
+  const [sum, hubs, routes, daily] = await Promise.all([
+    getJSON("/analytics/summary"), getJSON("/analytics/hubs"),
+    getJSON("/analytics/routes?limit=8"), getJSON("/analytics/daily"),
+  ]);
+
+  // example AWBs: the late seed parcel, one with an exception, one in transit
+  const examples = ["1000000002"];
+  try {
+    const exc = await getJSON("/shipments?status=EXCEPTION&limit=1");
+    const transit = await getJSON("/shipments?status=IN_TRANSIT&limit=1");
+    for (const s of [...exc, ...transit]) examples.push(s.awb_number);
+  } catch {}
+  for (const a of examples) {
+    const b = el("button", { type: "button" }, a);
+    b.addEventListener("click", () => { $("#awb").value = a; track(a); });
+    $("#chips").append(b);
+  }
+
+  // stat tiles
+  const svc = Object.fromEntries(sum.by_service.map((s) => [s.service_type, s]));
+  const tiles = [
+    ["Parcels", fmt(sum.parcels), `${fmt(sum.in_progress)} still in the network`],
+    ["On-time delivery", `${sum.on_time_pct}%`, `${fmt(sum.delivered)} delivered`],
+    ["Delivered late", fmt(sum.delivered_late), `${fmt(sum.overdue_now)} more overdue now`],
+    ["Express transit", svc.EXPRESS ? `${svc.EXPRESS.avg_transit_hours} h` : "–", svc.EXPRESS ? `${svc.EXPRESS.on_time_pct}% on time · 48 h promise` : ""],
+    ["Standard transit", svc.STANDARD ? `${svc.STANDARD.avg_transit_hours} h` : "–", svc.STANDARD ? `${svc.STANDARD.on_time_pct}% on time · 120 h promise` : ""],
+  ];
+  for (const [label, value, note] of tiles) {
+    const t = el("div", { class: "card tile" });
+    t.append(el("div", { class: "label" }, label), el("div", { class: "value" }, value), el("div", { class: "note" }, note));
+    $("#tiles").append(t);
+  }
+
+  // insight: worst hub vs the rest, computed from the data (not hard-coded)
+  const active = hubs.filter((h) => h.late_pct !== null);
+  if (active.length > 1) {
+    const worst = active[0];
+    const others = active.slice(1).map((h) => +h.late_pct).sort((a, b) => a - b);
+    const median = others[Math.floor(others.length / 2)];
+    const box = $("#insight");
+    box.append(el("h2", {}, `${worst.city} (${worst.hub_code}) is the main source of delays`),
+      el("p", {}, `${worst.late_pct}% of parcels through ${worst.hub_code} arrive late, against a median of ${median}% at other hubs. ` +
+        `It also recorded ${worst.exceptions} exceptions and holds parcels for ${worst.avg_hours_at_hub} hours on average.`));
+    box.hidden = false;
+  }
+
+  // charts
+  hBars($("#chartLate"), active.map((h) => ({ label: h.hub_code, full: `${h.city} · ${h.parcels} parcels`, v: +h.late_pct })),
+        { value: (r) => `${r.v}%`, unit: "%" });
+  const dwell = hubs.filter((h) => h.avg_hours_at_hub !== null).sort((a, b) => b.avg_hours_at_hub - a.avg_hours_at_hub);
+  hBars($("#chartDwell"), dwell.map((h) => ({ label: h.hub_code, full: `${h.city} · ${h.hub_type.toLowerCase()} hub`, v: +h.avg_hours_at_hub })),
+        { value: (r) => `${r.v} h`, unit: " h" });
+  columns($("#chartDaily"), daily);
+
+  // tables
+  for (const h of hubs) {
+    const tr = el("tr");
+    [h.hub_code + " · " + h.city, h.hub_type.toLowerCase(), fmt(h.parcels), fmt(h.exceptions),
+     h.avg_hours_at_hub ?? "–", h.late_pct === null ? "–" : h.late_pct + "%"]
+      .forEach((v, i) => tr.append(el("td", i > 1 ? { class: "num" } : {}, v)));
+    $("#hubTable tbody").append(tr);
+  }
+  for (const r of routes) {
+    const tr = el("tr");
+    [`${r.origin} → ${r.destination}`, fmt(r.delivered), r.avg_transit_hours, r.on_time_pct + "%"]
+      .forEach((v, i) => tr.append(el("td", i ? { class: "num" } : {}, v)));
+    $("#routeTable tbody").append(tr);
+  }
+}
+main().catch((err) => {
+  $("#tiles").append(el("p", { class: "err" }, `Could not load analytics: ${err.message}`));
+});
+</script>
+</body>
+</html>

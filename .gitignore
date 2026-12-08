@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.env
+data/rejects/
+# personal study notes (kept locally, not published)
+docs/*.md

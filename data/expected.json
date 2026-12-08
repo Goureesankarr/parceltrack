@@ -1,0 +1,30 @@
+{
+  "shipments": {
+    "rows": 1030,
+    "rejected": {
+      "weight must be > 0": 6,
+      "origin and destination are the same": 5,
+      "unknown service type": 4,
+      "missing required field": 4,
+      "bad number or date": 3,
+      "duplicate AWB in file": 8
+    },
+    "loaded": 1000
+  },
+  "events": {
+    "rows": 8347,
+    "normalised": 372,
+    "rejected": {
+      "invalid status transition": 25,
+      "duplicate scan": 80,
+      "missing required field": 25,
+      "unknown status": 15,
+      "bad event_time": 15,
+      "unknown hub": 12,
+      "status needs a hub_code": 10,
+      "unknown AWB": 20,
+      "shipment was rejected": 44
+    },
+    "loaded": 8101
+  }
+}
