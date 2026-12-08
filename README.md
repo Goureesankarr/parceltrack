@@ -3,7 +3,7 @@
 **Shipment tracking and delivery analytics for a parcel network.**
 Tracks parcels scan by scan, enforces valid status changes, cleans messy bulk scan feeds, and finds which hub is causing late deliveries.
 
-**Live demo:** _coming soon_ · **API docs:** `/docs` on the live site
+**Live demo:** http://13.207.120.252 · **API docs:** http://13.207.120.252/docs · Deployed on AWS EC2 with Docker ([how](deploy/README.md))
 
 ![ParcelTrack dashboard](docs/dashboard.jpg)
 
