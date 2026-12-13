@@ -1,0 +1,12 @@
+hub_id,hub_code,city,hub_type,hub_label
+1,BOM,Mumbai,GATEWAY,BOM - Mumbai
+2,DEL,Delhi,GATEWAY,DEL - Delhi
+3,NAG,Nagpur,SORTING,NAG - Nagpur
+4,IDR,Indore,DELIVERY,IDR - Indore
+5,BLR,Bengaluru,DELIVERY,BLR - Bengaluru
+6,MAA,Chennai,GATEWAY,MAA - Chennai
+7,CCU,Kolkata,GATEWAY,CCU - Kolkata
+8,HYD,Hyderabad,SORTING,HYD - Hyderabad
+9,AMD,Ahmedabad,DELIVERY,AMD - Ahmedabad
+10,PNQ,Pune,DELIVERY,PNQ - Pune
+11,GOI,Goa,DELIVERY,GOI - Goa

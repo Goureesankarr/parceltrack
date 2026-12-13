@@ -1,0 +1,66 @@
+// ParcelTrack: DAX measures for the Power BI report
+//
+// Create each one with Modeling -> New measure, in the table named before the colon.
+// A measure is a formula that is worked out AFTER the filters on the page are applied,
+// so the same "On-time %" shows the overall figure on a card and a per-hub figure in a chart.
+
+
+// ---- fact_shipments: one row per parcel -----------------------------------------
+
+Parcels = COUNTROWS ( fact_shipments )
+
+Delivered = SUM ( fact_shipments[is_delivered] )
+
+Late Deliveries = SUM ( fact_shipments[is_late] )
+
+// DIVIDE instead of "/": returns BLANK instead of an error when there's nothing to divide by.
+On-time % = DIVIDE ( [Delivered] - [Late Deliveries], [Delivered] )
+
+Avg Transit Hours = AVERAGE ( fact_shipments[transit_hours] )
+
+Exception Rate = DIVIDE ( SUM ( fact_shipments[had_exception] ), [Parcels] )
+
+Overdue Now = SUM ( fact_shipments[is_overdue] )
+
+// CALCULATE = "work out this measure, but change the filters first".
+Express Parcels = CALCULATE ( [Parcels], fact_shipments[service_type] = "EXPRESS" )
+
+// The date table has two relationships to fact_shipments: booked_date (active) and
+// delivered_date (inactive, dotted line). USERELATIONSHIP switches to the dotted one.
+Delivered On Date =
+CALCULATE ( [Delivered], USERELATIONSHIP ( fact_shipments[delivered_date], dim_date[date] ) )
+
+// Same idea for hubs: origin_hub_id is the active link, dest_hub_id the inactive one.
+Parcels To Hub =
+CALCULATE ( [Parcels], USERELATIONSHIP ( fact_shipments[dest_hub_id], dim_hub[hub_id] ) )
+
+// Time intelligence: needs a continuous date table marked as the date table.
+Parcels Last 7 Days =
+CALCULATE ( [Parcels], DATESINPERIOD ( dim_date[date], MAX ( dim_date[date] ), -7, DAY ) )
+
+
+// ---- fact_hub_visits: one row per stop at a hub ---------------------------------
+
+Hub Visits = COUNTROWS ( fact_hub_visits )
+
+Avg Hours At Hub = AVERAGE ( fact_hub_visits[hours_at_hub] )
+
+Exceptions At Hub = SUM ( fact_hub_visits[had_exception_here] )
+
+// A parcel can stop at a hub more than once, so count parcels, not rows.
+Late Parcels Via Hub =
+CALCULATE ( DISTINCTCOUNT ( fact_hub_visits[shipment_id] ), fact_hub_visits[parcel_was_late] = 1 )
+
+Delivered Parcels Via Hub =
+CALCULATE (
+    DISTINCTCOUNT ( fact_hub_visits[shipment_id] ),
+    NOT ISBLANK ( fact_hub_visits[parcel_was_late] )
+)
+
+// NAG = 8.3%, median of the other hubs = 3.0%
+Late % Via Hub = DIVIDE ( [Late Parcels Via Hub], [Delivered Parcels Via Hub] )
+
+// ALL removes the hub filter from the denominator: "of ALL late parcels, what share went
+// through this hub?"  NAG = 22 of 30 = 73%
+Share Of All Late Parcels =
+DIVIDE ( [Late Parcels Via Hub], CALCULATE ( [Late Deliveries], ALL ( dim_hub ) ) )

@@ -19,6 +19,7 @@ Built with **Python, FastAPI, PostgreSQL and pandas**. The data is generated for
 | **REST API** | Book a parcel, record scans, track by AWB number, list delayed parcels. Status changes go through a **state machine**, so a parcel can't jump from `PICKED_UP` to `DELIVERED`. Each scan and its status update are saved in **one transaction**, with **row locking** for simultaneous scans. |
 | **Data cleaning (ETL)** | Loads a messy feed of 8,347 scans: fixes what has one obvious meaning (`idr` → `IDR`), rejects the rest with a reason and line number, replays each parcel's scans through the same state machine, and loads in a single transaction. Tested against an answer key: it catches all 276 planted errors. |
 | **Analytics** | On-time %, transit time by service and route, exceptions and hours at each hub. The dashboard identifies the problem hub from the data. |
+| **Power BI report** | A star-schema reporting layer (SQL views) feeding a 2-page Power BI report: an overview with KPIs and trends, and a hub performance page that pins the late parcels on Nagpur. DAX measures include on-time %, late % per hub and share of all late parcels. See [powerbi/](powerbi/README.md). |
 
 ### The finding
 > Parcels through the **Nagpur** sorting hub arrive late **8.3%** of the time, against a **3%** median at other hubs. Nagpur had 56 exceptions (Hyderabad, the other sorting hub, had 13) and holds parcels for 12.6 hours, against 4.0. **22 of the 30 late parcels** went through it.
@@ -56,10 +57,13 @@ db/
   schema.sql        tables, constraints, indexes
   seed.sql          hubs and 3 hand-written sample parcels
   example_queries.sql     23 example queries: joins, aggregates, window functions
+  reporting_views.sql     star-schema views for Power BI
+powerbi/            Power BI build guide, DAX measures, exported CSVs
 etl/
   generate_data.py  builds a realistic messy feed + answer key
   load_data.py      cleans and loads it
   setup_db.py       rebuilds the whole database in one command
+  export_powerbi.py creates the reporting views and exports them for Power BI
 data/               the generated CSV feed
 docs/               screenshot
 ```
